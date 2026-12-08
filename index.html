@@ -525,10 +525,11 @@
 
       document.getElementById('budgetList').innerHTML = data.budgets.map(b => {
         const color = b.pct >= 1 ? 'var(--red)' : (b.pct >= 0.8 ? 'var(--yellow)' : 'var(--green)');
+        const dot = b.pct >= 1 ? '🔴' : (b.pct >= 0.8 ? '🟡' : '🟢');
         return `
           <div class="budget-row">
             <div class="budget-head">
-              <span><strong>${b.name}</strong> <small style="color:var(--muted);">日均安全 $${fmt(b.dailySafe)}</small></span>
+              <span>${dot} <strong>${b.name}</strong> <small style="color:var(--muted);">日均安全 $${fmt(b.dailySafe)}</small></span>
               <span>$${fmt(b.spent)} / $${fmt(b.budget)} (${(b.pct * 100).toFixed(0)}%)</span>
             </div>
             <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, b.pct * 100)}%; background:${color};"></div></div>
