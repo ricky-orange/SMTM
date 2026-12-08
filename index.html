@@ -271,9 +271,10 @@
     <section class="card" style="margin-bottom:16px;">
       <div class="section-title">
         <span>🔮 未來 12 個月現金流預測</span>
-        <small>柱：月淨現金流｜線：月底預估生活資金（點選看大額保費預告）</small>
+        <small id="cfSubtitle">依暫定變動預算推算</small>
       </div>
       <div class="chart-wrap" style="height:280px;"><canvas id="cfChart"></canvas></div>
+      <div id="cfNotes" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--card-border); font-size:0.82rem; color:var(--muted);"></div>
     </section>
 
     <section class="grid-2">
@@ -496,7 +497,13 @@
         `;
       }).join('');
 
+      document.getElementById('cfSubtitle').textContent = `暫定變動預算 $${fmt(k.variableBudgetTotal)} / 月（藍=淨流入｜紅=淨流出｜綠線=月底生活資金）`;
       drawCfChart(data.cashflow);
+      const cfEvents = (data.cashflow || []).filter(x => x.note && (x.note.indexOf('保費') >= 0 || x.note.indexOf('領回') >= 0 || x.note.indexOf('結清') >= 0 || x.note.indexOf('卡費') >= 0));
+      document.getElementById('cfNotes').innerHTML = cfEvents.length
+        ? '<div style="color:var(--text); font-weight:600; margin-bottom:6px;">📌 未來重點收支預告</div>' +
+          cfEvents.map(e => `<div style="margin-bottom:4px;"><strong style="color:var(--accent);">${e.month}</strong>：${e.note}</div>`).join('')
+        : '';
 
       document.getElementById('accTable').innerHTML = data.accounts.map(a => `
         <tr>
@@ -571,7 +578,7 @@
           datasets: [
             {
               type: 'bar',
-              label: '月淨現金流',
+              label: '月淨現金流（藍盈餘／紅赤字）',
               data: cf.map(x => x.net),
               backgroundColor: cf.map(x => x.net >= 0 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(244, 63, 94, 0.65)'),
               borderRadius: 5,
