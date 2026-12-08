@@ -73,6 +73,8 @@
     .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
     .pos { color: var(--green); }
     .neg { color: var(--red); }
+    .tw-up { color: var(--red); }
+    .tw-down { color: var(--green); }
 
     .pending-banner {
       background: rgba(245, 158, 11, 0.12);
@@ -500,7 +502,7 @@
 
       const pnlEl = document.getElementById('kpiInvPnl');
       pnlEl.textContent = fmtSigned(k.totalInvPnlTwd);
-      pnlEl.className = 'kpi-value ' + (k.totalInvPnlTwd >= 0 ? 'pos' : 'neg');
+      pnlEl.className = 'kpi-value ' + (k.totalInvPnlTwd >= 0 ? 'tw-up' : 'tw-down');
       document.getElementById('kpiInvMv').textContent = `總市值 $${fmt(k.totalInvMarketTwd)}（${fmtPct(k.totalInvReturnPct)}）`;
 
       document.getElementById('kpiCredit').textContent = '$' + fmt(k.creditCardDebt);
@@ -517,7 +519,7 @@
             <div class="inv-meta">${inv.qty} ${inv.unit}｜現價 ${inv.price} ${inv.currency}</div>
           </div>
           <div class="inv-right">
-            <div class="${inv.pnlTwd >= 0 ? 'pos' : 'neg'}" style="font-weight:700;">
+            <div class="${inv.pnlTwd >= 0 ? 'tw-up' : 'tw-down'}" style="font-weight:700;">
               ${fmtSigned(inv.pnlTwd)} TWD (${fmtPct(inv.returnPct)})
             </div>
             <div class="inv-meta">市值 $${fmt(inv.marketValueTwd)} TWD</div>
