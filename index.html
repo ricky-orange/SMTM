@@ -220,12 +220,12 @@
       <div class="card">
         <div class="kpi-label">生活可用資金</div>
         <div class="kpi-value" id="kpiLivingCash">-</div>
-        <div class="kpi-sub" id="kpiInvWallet">投資專戶：-</div>
+        <div class="kpi-sub" id="kpiInvWallet">薪轉 -｜數位 -</div>
       </div>
       <div class="card">
-        <div class="kpi-label">今日安全消費額度</div>
+        <div class="kpi-label">今日消費</div>
         <div class="kpi-value pos" id="kpiDailySafe">-</div>
-        <div class="kpi-sub" id="kpiDailySub">剩餘天數基準</div>
+        <div class="kpi-sub" id="kpiDailySub">今日額度 $- / 天</div>
       </div>
       <div class="card">
         <div class="kpi-label">投資未實現損益 (TWD)</div>
@@ -484,9 +484,19 @@
 
       const k = data.kpi;
       document.getElementById('kpiLivingCash').textContent = '$' + fmt(k.livingCash);
-      document.getElementById('kpiInvWallet').textContent = '口袋錢包（投資）：$' + fmt(k.investmentWallet);
-      document.getElementById('kpiDailySafe').textContent = '$' + fmt(k.dailySafeSpend) + ' / 天';
-      document.getElementById('kpiDailySub').textContent = `變動預算剩 $${fmt(k.variableBudgetTotal - k.variableSpentTotal)}（剩 ${data.daysLeft} 天）`;
+      const accSalary = (data.accounts || []).find(a => a.name.indexOf('薪轉') >= 0);
+      const accDigital = (data.accounts || []).find(a => a.name.indexOf('數位') >= 0);
+      document.getElementById('kpiInvWallet').textContent =
+        `薪轉 $${accSalary ? fmt(accSalary.balance) : '-'}｜數位 $${accDigital ? fmt(accDigital.balance) : '-'}`;
+
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+      const todaySpent = (data.monthTx || data.recentTx || [])
+        .filter(t => t.date === todayStr && t.type === '支出' && t.status === '已入帳' && t.majorCat !== '固定支出' && t.majorCat !== '分期')
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const dailyEl = document.getElementById('kpiDailySafe');
+      dailyEl.textContent = '$' + fmt(todaySpent);
+      dailyEl.className = 'kpi-value ' + (k.dailySafeSpend > 0 && todaySpent > k.dailySafeSpend ? 'neg' : 'pos');
+      document.getElementById('kpiDailySub').textContent = `今日額度 $${fmt(k.dailySafeSpend)} / 天`;
 
       const pnlEl = document.getElementById('kpiInvPnl');
       pnlEl.textContent = fmtSigned(k.totalInvPnlTwd);
