@@ -71,8 +71,9 @@
     .kpi-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
     .kpi-value { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
-    .pos { color: var(--green); }
-    .neg { color: var(--red); }
+    .pos { color: var(--red); }
+    .neg { color: var(--green); }
+    .warn { color: var(--yellow); }
     .tw-up { color: var(--red); }
     .tw-down { color: var(--green); }
 
@@ -226,7 +227,7 @@
       </div>
       <div class="card">
         <div class="kpi-label">今日消費</div>
-        <div class="kpi-value pos" id="kpiDailySafe">-</div>
+        <div class="kpi-value" id="kpiDailySafe">-</div>
         <div class="kpi-sub" id="kpiDailySub">今日額度 $- / 天</div>
       </div>
       <div class="card">
@@ -497,7 +498,7 @@
         .reduce((sum, t) => sum + Number(t.amount || 0), 0);
       const dailyEl = document.getElementById('kpiDailySafe');
       dailyEl.textContent = '$' + fmt(todaySpent);
-      dailyEl.className = 'kpi-value ' + (k.dailySafeSpend > 0 && todaySpent > k.dailySafeSpend ? 'neg' : 'pos');
+      dailyEl.className = 'kpi-value' + (k.dailySafeSpend > 0 && todaySpent > k.dailySafeSpend ? ' warn' : '');
       document.getElementById('kpiDailySub').textContent = `今日額度 $${fmt(k.dailySafeSpend)} / 天`;
 
       const pnlEl = document.getElementById('kpiInvPnl');
@@ -505,11 +506,13 @@
       pnlEl.className = 'kpi-value ' + (k.totalInvPnlTwd >= 0 ? 'tw-up' : 'tw-down');
       document.getElementById('kpiInvMv').textContent = `總市值 $${fmt(k.totalInvMarketTwd)}（${fmtPct(k.totalInvReturnPct)}）`;
 
-      document.getElementById('kpiCredit').textContent = '$' + fmt(k.creditCardDebt);
+      const creditEl = document.getElementById('kpiCredit');
+      creditEl.textContent = '$' + fmt(k.creditCardDebt);
+      creditEl.className = 'kpi-value' + (k.creditCardDebt < 0 ? ' neg' : '');
 
       const netEl = document.getElementById('kpiMonthNet');
       netEl.textContent = fmtSigned(k.monthNet);
-      netEl.className = 'kpi-value ' + (k.monthNet >= 0 ? 'pos' : 'neg');
+      netEl.className = 'kpi-value' + (k.monthNet > 0 ? ' pos' : (k.monthNet < 0 ? ' neg' : ''));
       document.getElementById('kpiMonthIE').textContent = `收 $${fmt(k.monthIncome)} / 支 $${fmt(k.monthExpense)}`;
 
       document.getElementById('invList').innerHTML = data.investments.map(inv => `
@@ -682,7 +685,7 @@
               type: 'bar',
               label: '月淨現金流',
               data: cf.map(x => x.net),
-              backgroundColor: cf.map(x => x.net >= 0 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(244, 63, 94, 0.65)'),
+              backgroundColor: cf.map(x => x.net >= 0 ? 'rgba(244, 63, 94, 0.7)' : 'rgba(16, 185, 129, 0.7)'),
               borderRadius: 5,
               yAxisID: 'y'
             },
@@ -690,8 +693,8 @@
               type: 'line',
               label: '月底預估生活資金',
               data: cf.map(x => x.endBalance),
-              borderColor: '#10b981',
-              backgroundColor: '#10b981',
+              borderColor: '#38bdf8',
+              backgroundColor: '#38bdf8',
               tension: 0.3,
               yAxisID: 'y1'
             }
@@ -715,7 +718,7 @@
           scales: {
             x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
             y: { position: 'left', ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
-            y1: { position: 'right', ticks: { color: '#34d399' }, grid: { display: false } }
+            y1: { position: 'right', ticks: { color: '#38bdf8' }, grid: { display: false } }
           }
         }
       });
