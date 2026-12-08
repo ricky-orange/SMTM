@@ -237,7 +237,13 @@
       </div>
 
       <div class="card">
-        <div class="section-title"><span>🛵 UberEats 專屬追蹤</span><small id="uberSummaryTag">-</small></div>
+        <div class="section-title">
+          <span style="display:flex; align-items:center; gap:8px;">
+            🏷️ 標籤專屬追蹤
+            <select id="tagSelect" class="btn-sm" style="padding:4px 8px; font-size:0.82rem;" onchange="renderTagTracker(this.value)"></select>
+          </span>
+          <small id="uberSummaryTag">-</small>
+        </div>
         <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.88rem;">
           <div>本月花費：<strong id="uberAmt">$0</strong></div>
           <div>次數：<strong id="uberCnt">0</strong> 次</div>
@@ -297,6 +303,8 @@
     const LS_URL = 'smtm_api_url';
     const LS_TOKEN = 'smtm_api_token';
     let charts = {};
+    let currentData = null;
+    let selectedTag = 'UberEats';
 
     const fmt = n => Math.round(Number(n || 0)).toLocaleString('zh-TW');
     const fmtSigned = n => {
@@ -378,7 +386,34 @@
       }
     }
 
+    function renderTagTracker(tagName) {
+      if (!currentData) return;
+      const trackers = currentData.tagTrackers || { UberEats: currentData.uberEats };
+      const tags = currentData.availableTags && currentData.availableTags.length ? currentData.availableTags : ['UberEats'];
+      selectedTag = trackers[tagName] ? tagName : tags[0];
+      const ub = trackers[selectedTag] || { monthAmount: 0, monthCount: 0, avgOrder: 0, budget: 0, trend: [] };
+
+      document.getElementById('uberAmt').textContent = '$' + fmt(ub.monthAmount);
+      document.getElementById('uberCnt').textContent = ub.monthCount;
+      document.getElementById('uberAvg').textContent = '$' + fmt(ub.avgOrder);
+
+      const ubBar = document.getElementById('uberBar');
+      if (ub.budget > 0) {
+        const ubPct = ub.monthAmount / ub.budget;
+        document.getElementById('uberBudgetLabel').textContent = `$${fmt(ub.monthAmount)} / $${fmt(ub.budget)} (${(ubPct * 100).toFixed(0)}%)`;
+        document.getElementById('uberSummaryTag').textContent = ubPct >= 1 ? '🔴 已超支' : (ubPct >= 0.8 ? '🟡 接近上限' : '🟢 正常');
+        ubBar.style.width = Math.min(100, ubPct * 100) + '%';
+        ubBar.style.background = ubPct >= 1 ? 'var(--red)' : (ubPct >= 0.8 ? 'var(--yellow)' : 'var(--green)');
+      } else {
+        document.getElementById('uberBudgetLabel').textContent = '未設定月預算上限';
+        document.getElementById('uberSummaryTag').textContent = '📊 觀察中';
+        ubBar.style.width = '0%';
+      }
+      drawUberChart(ub.trend, selectedTag);
+    }
+
     function render(data) {
+      currentData = data;
       document.getElementById('loadingBox').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       document.getElementById('monthSelect').style.display = 'inline-block';
@@ -440,17 +475,10 @@
         </div>
       `).join('');
 
-      const ub = data.uberEats;
-      document.getElementById('uberAmt').textContent = '$' + fmt(ub.monthAmount);
-      document.getElementById('uberCnt').textContent = ub.monthCount;
-      document.getElementById('uberAvg').textContent = '$' + fmt(ub.avgOrder);
-      const ubPct = ub.budget > 0 ? ub.monthAmount / ub.budget : 0;
-      document.getElementById('uberBudgetLabel').textContent = `$${fmt(ub.monthAmount)} / $${fmt(ub.budget)} (${(ubPct * 100).toFixed(0)}%)`;
-      document.getElementById('uberSummaryTag').textContent = ubPct >= 1 ? '🔴 已超支' : (ubPct >= 0.8 ? '🟡 接近上限' : '🟢 正常');
-      const ubBar = document.getElementById('uberBar');
-      ubBar.style.width = Math.min(100, ubPct * 100) + '%';
-      ubBar.style.background = ubPct >= 1 ? 'var(--red)' : (ubPct >= 0.8 ? 'var(--yellow)' : 'var(--green)');
-      drawUberChart(ub.trend);
+      const tags = data.availableTags && data.availableTags.length ? data.availableTags : ['UberEats'];
+      const tagSel = document.getElementById('tagSelect');
+      tagSel.innerHTML = tags.map(t => `<option value="${t}" ${t === selectedTag ? 'selected' : ''}>#${t}</option>`).join('');
+      renderTagTracker(selectedTag);
 
       document.getElementById('catMonthLabel').textContent = data.month;
       drawCatChart(data.categoryBreakdown);
@@ -513,14 +541,14 @@
       });
     }
 
-    function drawUberChart(trend) {
+    function drawUberChart(trend, tagLabel) {
       if (charts.uber) charts.uber.destroy();
       const ctx = document.getElementById('uberChart').getContext('2d');
       charts.uber = new Chart(ctx, {
         type: 'bar',
         data: {
           labels: trend.map(x => x.month.slice(5)),
-          datasets: [{ label: 'UberEats', data: trend.map(x => x.amount), backgroundColor: '#10b981', borderRadius: 6 }]
+          datasets: [{ label: tagLabel || '標籤', data: trend.map(x => x.amount), backgroundColor: '#10b981', borderRadius: 6 }]
         },
         options: {
           responsive: true,
