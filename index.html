@@ -220,10 +220,13 @@
       line-height: 1.2;
     }
     .kpi-sub {
-      font-size: 0.77rem;
+      font-size: 0.76rem;
       color: var(--muted);
       margin-top: 5px;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .kpi-mini-bar {
       height: 4px;
@@ -814,9 +817,9 @@
       .replace(/'/g, '&#39;');
 
     const fmtRaw = n => Math.round(Number(n || 0)).toLocaleString('zh-TW');
-    const fmt = n => isPrivacyHidden ? '••••' : fmtRaw(n);
+    const fmt = n => isPrivacyHidden ? '****' : fmtRaw(n);
     const fmtSigned = n => {
-      if (isPrivacyHidden) return '••••';
+      if (isPrivacyHidden) return '****';
       const v = Math.round(Number(n || 0));
       return (v > 0 ? '+' : '') + v.toLocaleString('zh-TW');
     };
@@ -1062,7 +1065,7 @@
       const pnlEl = document.getElementById('kpiInvPnl');
       pnlEl.textContent = fmtSigned(k.totalInvPnlTwd);
       pnlEl.className = 'kpi-value ' + (k.totalInvPnlTwd >= 0 ? 'tw-up' : 'tw-down');
-      document.getElementById('kpiInvMv').textContent = `總市值 $${fmt(k.totalInvMarketTwd)}（${fmtPct(k.totalInvReturnPct)}）`;
+      document.getElementById('kpiInvMv').textContent = `總市值 $${fmt(k.totalInvMarketTwd)} (${fmtPct(k.totalInvReturnPct)})`;
 
       const creditEl = document.getElementById('kpiCredit');
       creditEl.textContent = '$' + fmt(k.creditCardDebt);
