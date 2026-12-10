@@ -379,6 +379,7 @@
   <script>
     const LS_URL = 'smtm_api_url';
     const LS_TOKEN = 'smtm_api_token';
+    const LS_CACHE_PREFIX = 'smtm_cache_';
     let charts = {};
     let currentData = null;
     let selectedTag = 'UberEats';
@@ -429,8 +430,22 @@
       if (!url || !token) { openSettings(); return; }
 
       document.getElementById('setupBox').style.display = 'none';
-      document.getElementById('loadingBox').style.display = 'block';
-      document.getElementById('updatedAt').textContent = '更新中...';
+
+      // 秒開快取（Stale-While-Revalidate）：先瞬間顯示上次快取畫面，再於背景更新最新資料
+      const cacheKey = LS_CACHE_PREFIX + (month || 'latest');
+      let showedCache = false;
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          render(JSON.parse(cached));
+          showedCache = true;
+        }
+      } catch (_) {}
+
+      if (!showedCache) {
+        document.getElementById('loadingBox').style.display = 'block';
+      }
+      document.getElementById('updatedAt').textContent = showedCache ? '背景同步最新資料中...' : '更新中...';
 
       try {
         const qs = new URLSearchParams({ token, month: month || '' });
@@ -440,9 +455,17 @@
           openSettings('連線失敗：' + (json.error || '未知錯誤'));
           return;
         }
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(json.data));
+          if (!month) localStorage.setItem(LS_CACHE_PREFIX + json.data.month, JSON.stringify(json.data));
+        } catch (_) {}
         render(json.data);
       } catch (err) {
-        openSettings('無法連線至 Apps Script API（請確認部署權限為「所有人」且網址正確）：' + err.message);
+        if (!showedCache) {
+          openSettings('無法連線至 Apps Script API（請確認部署權限為「所有人」且網址正確）：' + err.message);
+        } else {
+          document.getElementById('updatedAt').textContent = '離線顯示快取（更新失敗）';
+        }
       }
     }
 
@@ -792,7 +815,13 @@
         const qs = new URLSearchParams({ token, month: month || '' });
         const resp = await fetch(`${url}?${qs.toString()}`, { redirect: 'follow' });
         const json = await resp.json();
-        if (json.ok && json.data) render(json.data);
+        if (json.ok && json.data) {
+          try {
+            localStorage.setItem(LS_CACHE_PREFIX + (month || 'latest'), JSON.stringify(json.data));
+            localStorage.setItem(LS_CACHE_PREFIX + 'latest', JSON.stringify(json.data));
+          } catch (_) {}
+          render(json.data);
+        }
       } catch (_) {}
     }
 
