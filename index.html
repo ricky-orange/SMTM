@@ -728,8 +728,12 @@
         const qs = new URLSearchParams({ token, action: 'updateTx', txId: editingTxId, desc, tag });
         const resp = await fetch(`${url}?${qs.toString()}`, { redirect: 'follow' });
         const json = await resp.json();
-        if (!json.ok) {
-          alert('儲存失敗：' + (json.error || '未知錯誤'));
+        if (!json.ok || !json.updated) {
+          alert(
+            !json.ok
+              ? '儲存失敗：' + (json.error || '未知錯誤')
+              : '儲存未生效：後端 Apps Script 還是舊版本！請把最新 Code.gs 貼進 Apps Script，並點「部署 → 管理部署作業 → 鉛筆 ✏️ → 版本選【建立新版本】→ 部署」。'
+          );
           btn.disabled = false;
           btn.textContent = '💾 儲存修改';
           return;
