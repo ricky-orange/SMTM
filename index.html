@@ -70,11 +70,21 @@
       gap: 10px;
       margin: -10px -16px 16px;
       padding: 12px 16px;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.86);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid rgba(148, 163, 184, 0.12);
     }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-privacy-mobile { display: none; }
+    .btn-privacy-desktop { display: inline-block; }
 
     .brand h1 {
       font-size: 1.2rem;
@@ -489,13 +499,42 @@
         padding: calc(10px + var(--safe-top)) 12px calc(24px + var(--safe-bottom));
       }
       header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
         margin: -10px -12px 10px;
         padding: 10px 12px;
       }
+      .header-top { width: 100%; }
+      .btn-privacy-mobile {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 10px;
+        font-size: 0.9rem;
+        flex-shrink: 0;
+      }
+      .btn-privacy-desktop { display: none; }
       .brand h1 { font-size: 1.08rem; }
+      .controls {
+        overflow: hidden;
+        max-height: 48px;
+        margin-top: 8px;
+        opacity: 1;
+        transition: max-height 0.22s ease, margin-top 0.22s ease, opacity 0.16s ease;
+      }
       .controls select, .controls button {
         padding: 7px 10px;
         font-size: 0.82rem;
+      }
+      header.is-scrolled .controls {
+        max-height: 0;
+        margin-top: 0;
+        opacity: 0;
+        pointer-events: none;
+      }
+      header.is-scrolled .brand-status {
+        display: none;
       }
       .quick-nav { display: flex; }
 
@@ -533,17 +572,20 @@
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>💰 ShowMeTheMoney</h1>
-      <div class="brand-status">
-        <span id="statusDot" class="status-dot"></span>
-        <span id="updatedAt">尚未連線</span>
+  <header id="appHeader">
+    <div class="header-top">
+      <div class="brand">
+        <h1>💰 ShowMeTheMoney</h1>
+        <div class="brand-status">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="updatedAt">尚未連線</span>
+        </div>
       </div>
+      <button id="privacyBtnMobile" class="btn-privacy-mobile" title="隱藏／顯示金額" onclick="togglePrivacy()">👁️</button>
     </div>
     <div class="controls">
       <select id="monthSelect" style="display:none;" onchange="loadData(this.value)"></select>
-      <button id="privacyBtn" title="隱藏／顯示金額" onclick="togglePrivacy()">👁️</button>
+      <button id="privacyBtnDesktop" class="btn-privacy-desktop" title="隱藏／顯示金額" onclick="togglePrivacy()">👁️</button>
       <button id="refreshBtn" style="display:none;" onclick="loadData(document.getElementById('monthSelect').value)">↻ 更新</button>
       <button onclick="openSettings()">⚙ 設定</button>
     </div>
@@ -581,14 +623,14 @@
   <main id="app" style="display:none;">
     <!-- 手機版快速定位膠囊（保留原本一頁全覽結構，點一下平滑捲動） -->
     <nav class="quick-nav" aria-label="快速跳轉">
-      <a class="quick-pill" href="#sec-kpi">💰 總覽</a>
-      <a class="quick-pill" href="#sec-inv">📈 投資</a>
-      <a class="quick-pill" href="#sec-tag">🏷️ 標籤</a>
-      <a class="quick-pill" href="#sec-cat">🍩 分類</a>
-      <a class="quick-pill" href="#sec-budget">🚦 預算</a>
-      <a class="quick-pill" href="#sec-cf">🔮 現金流</a>
-      <a class="quick-pill" href="#sec-acc">🏦 帳戶</a>
-      <a class="quick-pill" href="#sec-tx">🧾 交易</a>
+      <a class="quick-pill" href="#sec-kpi" onclick="jumpToSection(event, '#sec-kpi')">💰 總覽</a>
+      <a class="quick-pill" href="#sec-inv" onclick="jumpToSection(event, '#sec-inv')">📈 投資</a>
+      <a class="quick-pill" href="#sec-tag" onclick="jumpToSection(event, '#sec-tag')">🏷️ 標籤</a>
+      <a class="quick-pill" href="#sec-cat" onclick="jumpToSection(event, '#sec-cat')">🍩 分類</a>
+      <a class="quick-pill" href="#sec-budget" onclick="jumpToSection(event, '#sec-budget')">🚦 預算</a>
+      <a class="quick-pill" href="#sec-cf" onclick="jumpToSection(event, '#sec-cf')">🔮 現金流</a>
+      <a class="quick-pill" href="#sec-acc" onclick="jumpToSection(event, '#sec-acc')">🏦 帳戶</a>
+      <a class="quick-pill" href="#sec-tx" onclick="jumpToSection(event, '#sec-tx')">🧾 交易</a>
     </nav>
 
     <div id="pendingBanner" class="pending-banner">
@@ -797,10 +839,41 @@
     }
 
     function updatePrivacyBtn() {
-      const btn = document.getElementById('privacyBtn');
-      btn.textContent = isPrivacyHidden ? '🙈' : '👁️';
-      btn.classList.toggle('btn-icon-active', isPrivacyHidden);
+      ['privacyBtnMobile', 'privacyBtnDesktop'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.textContent = isPrivacyHidden ? '🙈' : '👁️';
+        btn.classList.toggle('btn-icon-active', isPrivacyHidden);
+      });
     }
+
+    function jumpToSection(e, selector) {
+      e.preventDefault();
+      if (selector === '#sec-kpi') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const target = document.querySelector(selector);
+      if (!target) return;
+      const header = document.getElementById('appHeader');
+      // 扣除當下 header 高度（包含展開收合造成的位移抵銷），捲動後卡片標題會精準停在頂欄下方 8px
+      const headerH = header ? header.offsetHeight : 56;
+      const top = target.getBoundingClientRect().top + window.scrollY - headerH - 8;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
+
+    // 手機版往下滑時自動收合「月份 / 更新 / 設定」，只留標題與眼睛
+    window.addEventListener('scroll', () => {
+      const header = document.getElementById('appHeader');
+      if (!header) return;
+      if (window.innerWidth > 640) {
+        header.classList.remove('is-scrolled');
+        return;
+      }
+      const y = window.scrollY;
+      if (y > 28) header.classList.add('is-scrolled');
+      else if (y < 8) header.classList.remove('is-scrolled');
+    }, { passive: true });
 
     function togglePrivacy() {
       isPrivacyHidden = !isPrivacyHidden;
