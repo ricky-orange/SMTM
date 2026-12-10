@@ -2,86 +2,244 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
   <title>ShowMeTheMoney 理財看板</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
-      --card: #1e293b;
-      --card-border: #334155;
+      --bg-deep: #0b1120;
+      --card: rgba(30, 41, 59, 0.88);
+      --card-solid: #1e293b;
+      --card-border: rgba(148, 163, 184, 0.18);
+      --card-border-hover: rgba(56, 189, 248, 0.4);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
       --green: #10b981;
       --red: #f43f5e;
       --yellow: #f59e0b;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
       background: var(--bg);
+      color-scheme: dark;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Noto Sans TC", sans-serif;
+      background:
+        radial-gradient(100% 48% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 62%),
+        radial-gradient(70% 35% at 100% 0%, rgba(16, 185, 129, 0.08), transparent 55%),
+        var(--bg);
+      background-attachment: fixed;
       color: var(--text);
       line-height: 1.5;
-      padding: 16px;
+      padding: calc(10px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
       max-width: 1200px;
       margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* Sticky Glass Header */
     header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
+      gap: 10px;
+      margin: -10px -16px 16px;
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
     }
-    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.3px; }
-    .brand span { font-size: 0.78rem; color: var(--muted); }
-    .controls { display: flex; gap: 8px; align-items: center; }
+
+    .brand h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      line-height: 1.25;
+    }
+
+    .brand-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .status-dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(16, 185, 129, 0.55); }
+    .status-dot.syncing { background: var(--accent); animation: pulse 1.1s infinite; }
+    .status-dot.offline { background: var(--yellow); }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .controls {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
     select, button, input {
-      background: var(--card);
+      font-family: inherit;
+      background: rgba(30, 41, 59, 0.9);
       color: var(--text);
       border: 1px solid var(--card-border);
-      border-radius: 10px;
+      border-radius: 11px;
       padding: 8px 12px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
     }
-    button { cursor: pointer; }
+    select:focus, input:focus { outline: none; border-color: var(--accent); }
+    button { cursor: pointer; user-select: none; }
     button:hover { border-color: var(--accent); }
-    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; font-weight: 600; }
-    .btn-danger { background: rgba(244, 63, 94, 0.15); border-color: var(--red); color: var(--red); }
-    .btn-sm { padding: 4px 10px; font-size: 0.8rem; border-radius: 8px; }
+    button:active { transform: scale(0.96); }
 
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.15);
+      border-color: rgba(244, 63, 94, 0.5);
+      color: #fb7185;
+    }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 9px; }
+    .btn-icon-active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+    }
+
+    /* Quick Jump Bar (Mobile friendly, keeps original single-page layout) */
+    .quick-nav {
+      display: none;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0 12px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .quick-nav::-webkit-scrollbar { display: none; }
+    .quick-pill {
+      flex-shrink: 0;
+      text-decoration: none;
+      color: var(--muted);
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--card-border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .quick-pill:hover, .quick-pill:active {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    /* KPI Grid */
     .grid-kpi {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 12px;
       margin-bottom: 16px;
     }
+
     .card {
       background: var(--card);
       border: 1px solid var(--card-border);
-      border-radius: 14px;
+      border-radius: 15px;
       padding: 16px;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.24);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      scroll-margin-top: 76px;
     }
-    .kpi-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
-    .kpi-value { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .kpi-sub {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-top: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-mini-bar {
+      height: 4px;
+      background: rgba(15, 23, 42, 0.75);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .kpi-mini-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
     .pos { color: var(--red); }
     .neg { color: var(--green); }
     .warn { color: var(--yellow); }
     .tw-up { color: var(--red); }
     .tw-down { color: var(--green); }
 
+    /* Pending Banner */
     .pending-banner {
-      background: rgba(245, 158, 11, 0.12);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.06));
       border: 1px solid rgba(245, 158, 11, 0.45);
-      border-radius: 12px;
-      padding: 12px 16px;
+      border-radius: 16px;
+      padding: 14px 16px;
       margin-bottom: 16px;
       display: none;
     }
@@ -89,13 +247,15 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      padding: 6px 0;
+      gap: 10px;
+      padding: 8px 0;
       border-top: 1px solid rgba(245, 158, 11, 0.2);
-      font-size: 0.88rem;
+      font-size: 0.87rem;
     }
-    .pending-item:first-of-type { border-top: none; }
+    .pending-item:first-of-type { border-top: none; padding-top: 4px; }
+    .pending-item:last-of-type { padding-bottom: 0; }
 
+    /* Main Grid */
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
@@ -109,80 +269,266 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .section-title small { font-weight: 400; color: var(--muted); font-size: 0.78rem; }
 
+    /* Investment Rows */
     .inv-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--card-border);
+      gap: 10px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.48);
+      border: 1px solid rgba(148, 163, 184, 0.1);
     }
-    .inv-row:last-child { border-bottom: none; }
-    .inv-ticker { font-weight: 700; font-size: 1rem; }
-    .inv-meta { font-size: 0.78rem; color: var(--muted); }
-    .inv-right { text-align: right; font-variant-numeric: tabular-nums; }
+    .inv-row:last-child { margin-bottom: 0; }
+    .inv-ticker { font-weight: 700; font-size: 0.98rem; display: flex; align-items: center; gap: 6px; }
+    .inv-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .inv-right { text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }
 
+    /* Tag Tracker Summary Strip */
+    .tag-stat-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .tag-stat-strip strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      margin-left: 3px;
+    }
+
+    /* Budgets (Original clean style) */
     .budget-row { margin-bottom: 12px; }
-    .budget-head { display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 4px; }
+    .budget-row:last-child { margin-bottom: 0; }
+    .budget-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.84rem;
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
     .bar-bg { height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
 
     .chart-wrap { position: relative; height: 240px; width: 100%; }
     .chart-wrap-sm { position: relative; height: 150px; width: 100%; }
 
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 -4px;
+      padding: 0 4px;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--card-border); }
-    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; background: #334155; color: #e2e8f0; }
-    .badge-uber { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; white-space: nowrap; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      background: rgba(51, 65, 85, 0.9);
+      color: #e2e8f0;
+    }
+    .badge-uber { background: rgba(16, 185, 129, 0.18); color: #34d399; }
     .badge-pending { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
 
+    /* Setup Box */
     .setup-box {
       max-width: 460px;
-      margin: 48px auto;
-      background: var(--card);
+      margin: 40px auto;
+      background: var(--card-solid);
       border: 1px solid var(--card-border);
-      border-radius: 16px;
+      border-radius: 18px;
       padding: 24px;
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.45);
     }
     .setup-box h2 { font-size: 1.15rem; margin-bottom: 8px; }
     .setup-box p { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
     .field { margin-bottom: 14px; }
     .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
-    .field input { width: 100%; background: #0f172a; }
-    .error-msg { color: var(--red); font-size: 0.84rem; margin-bottom: 12px; display: none; }
+    .field input { width: 100%; background: var(--bg-deep); padding: 10px 12px; }
+    .error-msg {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      margin-bottom: 12px;
+      display: none;
+    }
 
+    /* Modals */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.8);
-      display: none; align-items: center; justify-content: center; z-index: 999; padding: 16px;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.76);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
     }
     .modal {
-      background: var(--card); border: 1px solid var(--card-border); border-radius: 16px;
-      width: 100%; max-width: 820px; max-height: 85vh; display: flex; flex-direction: column; padding: 18px;
+      background: var(--card-solid);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 820px;
+      max-height: 86dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      animation: modalIn 0.2s ease;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .modal-header {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--card-border); margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 12px;
     }
-    .modal-body { overflow-y: auto; flex: 1; }
-    .tag-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .modal-body { overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+
+    .tag-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
     .tag-pill {
-      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem;
-      background: #0f172a; border: 1px solid var(--card-border); color: var(--muted); cursor: pointer;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      background: var(--bg-deep);
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
     }
     .tag-pill.active {
-      background: rgba(16, 185, 129, 0.2); border-color: var(--green); color: #34d399; font-weight: 600;
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--green);
+      color: #34d399;
+      font-weight: 600;
     }
-    .tx-row-click { cursor: pointer; }
-    .tx-row-click:hover { background: rgba(56, 189, 248, 0.08); }
+    .tx-row-click { cursor: pointer; transition: background 0.14s ease; }
+    .tx-row-click:hover { background: rgba(56, 189, 248, 0.09); }
+    .tx-row-click:active { background: rgba(56, 189, 248, 0.15); }
 
-    .loading { text-align: center; padding: 60px 20px; color: var(--muted); }
-    @media (max-width: 600px) {
-      body { padding: 12px; }
-      .kpi-value { font-size: 1.25rem; }
+    /* Skeleton Loader */
+    .skeleton-box {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      padding: 8px 0;
+    }
+    .skel {
+      border-radius: 16px;
+      background: linear-gradient(90deg, rgba(30, 41, 59, 0.6) 25%, rgba(51, 65, 85, 0.8) 50%, rgba(30, 41, 59, 0.6) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 1200;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Mobile Refinements */
+    @media (max-width: 640px) {
+      body {
+        padding: calc(10px + var(--safe-top)) 12px calc(24px + var(--safe-bottom));
+      }
+      header {
+        margin: -10px -12px 10px;
+        padding: 10px 12px;
+      }
+      .brand h1 { font-size: 1.08rem; }
+      .controls select, .controls button {
+        padding: 7px 10px;
+        font-size: 0.82rem;
+      }
+      .quick-nav { display: flex; }
+
+      /* Mobile KPI: 1 Hero full-width + 2x2 neat grid */
+      .grid-kpi {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .grid-kpi .card:first-child {
+        grid-column: 1 / -1;
+      }
+      .card { padding: 13px; border-radius: 15px; }
+      .kpi-value { font-size: 1.24rem; }
+
+      .grid-2 {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      th, td { padding: 9px 5px; font-size: 0.8rem; }
+
+      /* Mobile bottom-aligned modal feel */
+      .modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+      .modal {
+        max-width: 100%;
+        max-height: 88dvh;
+        border-radius: 20px 20px 0 0;
+        border-bottom: none;
+        padding: 16px 14px calc(18px + var(--safe-bottom));
+      }
     }
   </style>
 </head>
@@ -190,10 +536,14 @@
   <header>
     <div class="brand">
       <h1>💰 ShowMeTheMoney</h1>
-      <span id="updatedAt">尚未連線</span>
+      <div class="brand-status">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="updatedAt">尚未連線</span>
+      </div>
     </div>
     <div class="controls">
       <select id="monthSelect" style="display:none;" onchange="loadData(this.value)"></select>
+      <button id="privacyBtn" title="隱藏／顯示金額" onclick="togglePrivacy()">👁️</button>
       <button id="refreshBtn" style="display:none;" onclick="loadData(document.getElementById('monthSelect').value)">↻ 更新</button>
       <button onclick="openSettings()">⚙ 設定</button>
     </div>
@@ -218,18 +568,38 @@
     </div>
   </section>
 
-  <div id="loadingBox" class="loading" style="display:none;">正在從 Google 試算表載入即時資料與報價...</div>
+  <!-- 流光骨架屏載入 -->
+  <div id="loadingBox" class="skeleton-box">
+    <div class="skel" style="height:105px;"></div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div class="skel" style="height:88px;"></div>
+      <div class="skel" style="height:88px;"></div>
+    </div>
+    <div class="skel" style="height:220px;"></div>
+  </div>
 
   <main id="app" style="display:none;">
+    <!-- 手機版快速定位膠囊（保留原本一頁全覽結構，點一下平滑捲動） -->
+    <nav class="quick-nav" aria-label="快速跳轉">
+      <a class="quick-pill" href="#sec-kpi">💰 總覽</a>
+      <a class="quick-pill" href="#sec-inv">📈 投資</a>
+      <a class="quick-pill" href="#sec-tag">🏷️ 標籤</a>
+      <a class="quick-pill" href="#sec-cat">🍩 分類</a>
+      <a class="quick-pill" href="#sec-budget">🚦 預算</a>
+      <a class="quick-pill" href="#sec-cf">🔮 現金流</a>
+      <a class="quick-pill" href="#sec-acc">🏦 帳戶</a>
+      <a class="quick-pill" href="#sec-tx">🧾 交易</a>
+    </nav>
+
     <div id="pendingBanner" class="pending-banner">
       <div class="section-title" style="margin-bottom:6px; color:#fbbf24;">
         <span>⏳ 待確認入帳項目</span>
-        <small id="pendingCountLabel"></small>
+        <small id="pendingCountLabel" style="color:#fbbf24;"></small>
       </div>
       <div id="pendingList"></div>
     </div>
 
-    <section class="grid-kpi">
+    <section id="sec-kpi" class="grid-kpi">
       <div class="card">
         <div class="kpi-label">生活可用資金</div>
         <div class="kpi-value" id="kpiLivingCash">-</div>
@@ -239,6 +609,7 @@
         <div class="kpi-label">今日消費</div>
         <div class="kpi-value" id="kpiDailySafe">-</div>
         <div class="kpi-sub" id="kpiDailySub">今日額度 $- / 天</div>
+        <div class="kpi-mini-bar"><div id="dailyMiniBar" class="kpi-mini-fill" style="width:0%; background:var(--green);"></div></div>
       </div>
       <div class="card">
         <div class="kpi-label">投資未實現損益 (TWD)</div>
@@ -258,12 +629,12 @@
     </section>
 
     <section class="grid-2">
-      <div class="card">
+      <div id="sec-inv" class="card">
         <div class="section-title"><span>📈 投資未實現損益</span><small>GOOGLEFINANCE 即時報價</small></div>
         <div id="invList"></div>
       </div>
 
-      <div class="card">
+      <div id="sec-tag" class="card">
         <div class="section-title">
           <span style="display:flex; align-items:center; gap:8px;">
             🏷️ 標籤專屬追蹤
@@ -271,12 +642,12 @@
           </span>
           <small id="uberSummaryTag">-</small>
         </div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.88rem;">
-          <div>本月花費：<strong id="uberAmt">$0</strong></div>
-          <div>次數：<strong id="uberCnt">0</strong> 次</div>
-          <div>均價：<strong id="uberAvg">$0</strong></div>
+        <div class="tag-stat-strip">
+          <div>本月花費<strong id="uberAmt">$0</strong></div>
+          <div>次數<strong><span id="uberCnt">0</span> 次</strong></div>
+          <div>均價<strong id="uberAvg">$0</strong></div>
         </div>
-        <div class="budget-row">
+        <div class="budget-row" style="margin-bottom:8px;">
           <div class="budget-head"><span>月警戒預算進度</span><span id="uberBudgetLabel">-</span></div>
           <div class="bar-bg"><div id="uberBar" class="bar-fill" style="width:0%; background:var(--green);"></div></div>
         </div>
@@ -285,28 +656,28 @@
     </section>
 
     <section class="grid-2">
-      <div class="card">
+      <div id="sec-cat" class="card">
         <div class="section-title"><span>🍩 本月支出分類佔比</span><small id="catMonthLabel">-</small></div>
         <div class="chart-wrap"><canvas id="catChart"></canvas></div>
       </div>
-      <div class="card">
+      <div id="sec-budget" class="card">
         <div class="section-title"><span>🚦 各分類預算與每日安全額度</span><small>綠 &lt;80%｜黃 80%+｜紅 超支</small></div>
         <div id="budgetList"></div>
       </div>
     </section>
 
-    <section class="card" style="margin-bottom:16px;">
+    <section id="sec-cf" class="card" style="margin-bottom:16px;">
       <div class="section-title">
         <span>🔮 未來 12 個月現金流預測</span>
         <small id="cfSubtitle">每月變動預算預估 $-</small>
       </div>
-      <div class="chart-wrap" style="height:280px;"><canvas id="cfChart"></canvas></div>
+      <div class="chart-wrap" style="height:270px;"><canvas id="cfChart"></canvas></div>
     </section>
 
     <section class="grid-2">
-      <div class="card">
+      <div id="sec-acc" class="card">
         <div class="section-title"><span>🏦 各帳戶即時帳面餘額</span></div>
-        <div style="overflow-x:auto;">
+        <div class="table-wrap">
           <table>
             <thead><tr><th>帳戶</th><th>群組</th><th class="num">餘額</th></tr></thead>
             <tbody id="accTable"></tbody>
@@ -314,12 +685,12 @@
         </div>
       </div>
 
-      <div class="card">
+      <div id="sec-tx" class="card">
         <div class="section-title">
           <span>🧾 最近交易紀錄</span>
           <button class="btn-sm" onclick="openTxModal()">查看本月全部 / 查近6個月</button>
         </div>
-        <div style="overflow-x:auto;">
+        <div class="table-wrap">
           <table>
             <thead><tr><th>日期</th><th>項目</th><th>帳戶</th><th class="num">金額</th></tr></thead>
             <tbody id="txTable"></tbody>
@@ -334,20 +705,22 @@
     <div class="modal">
       <div class="modal-header">
         <div>
-          <strong style="font-size:1.05rem;">🧾 完整交易明細</strong>
+          <strong style="font-size:1.02rem;">🧾 完整交易明細</strong>
           <small id="txModalCount" style="color:var(--muted); margin-left:8px;"></small>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <select id="modalMonthSelect" class="btn-sm" onchange="switchModalMonth(this.value)"></select>
-          <input id="txSearchInput" type="text" placeholder="篩選關鍵字 / 分類 / 標籤" style="padding:5px 10px; font-size:0.82rem; width:170px;" oninput="renderModalTx()" />
+          <input id="txSearchInput" type="search" placeholder="篩選關鍵字 / 分類 / 標籤" style="padding:6px 10px; font-size:0.82rem; width:175px;" oninput="renderModalTx()" />
           <button class="btn-sm" onclick="closeTxModal()">✕ 關閉</button>
         </div>
       </div>
       <div class="modal-body">
-        <table>
-          <thead><tr><th>日期</th><th>分類</th><th>項目 / 標籤（點列可編輯）</th><th>帳戶</th><th class="num">金額</th></tr></thead>
-          <tbody id="modalTxTable"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>日期</th><th>分類</th><th>項目 / 標籤（點列可編輯）</th><th>帳戶</th><th class="num">金額</th></tr></thead>
+            <tbody id="modalTxTable"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -359,7 +732,7 @@
         <strong style="font-size:1rem;">✏️ 修改交易內容與標籤</strong>
         <button class="btn-sm" onclick="closeEditTxModal()">✕</button>
       </div>
-      <div id="editTxSummary" style="font-size:0.84rem; color:var(--muted); margin-bottom:14px;"></div>
+      <div id="editTxSummary" style="font-size:0.83rem; color:var(--muted); margin-bottom:14px; padding:9px 11px; border-radius:10px; background:var(--bg-deep);"></div>
       <div class="field">
         <label>內容／說明</label>
         <input id="editTxDesc" type="text" placeholder="例如：午餐、全聯買菜" />
@@ -376,17 +749,32 @@
     </div>
   </div>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script>
     const LS_URL = 'smtm_api_url';
     const LS_TOKEN = 'smtm_api_token';
     const LS_CACHE_PREFIX = 'smtm_cache_';
+    const LS_PRIVACY = 'smtm_privacy_hide';
+
     let charts = {};
     let currentData = null;
     let selectedTag = 'UberEats';
     let editingTxId = null;
+    let isPrivacyHidden = localStorage.getItem(LS_PRIVACY) === '1';
+    let toastTimer = null;
 
-    const fmt = n => Math.round(Number(n || 0)).toLocaleString('zh-TW');
+    const esc = s => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    const fmtRaw = n => Math.round(Number(n || 0)).toLocaleString('zh-TW');
+    const fmt = n => isPrivacyHidden ? '••••' : fmtRaw(n);
     const fmtSigned = n => {
+      if (isPrivacyHidden) return '••••';
       const v = Math.round(Number(n || 0));
       return (v > 0 ? '+' : '') + v.toLocaleString('zh-TW');
     };
@@ -394,6 +782,33 @@
       const v = (Number(n || 0) * 100).toFixed(2);
       return (Number(n || 0) > 0 ? '+' : '') + v + '%';
     };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function setSyncState(state, text) {
+      document.getElementById('statusDot').className = 'status-dot' + (state ? ' ' + state : '');
+      document.getElementById('updatedAt').textContent = text;
+    }
+
+    function updatePrivacyBtn() {
+      const btn = document.getElementById('privacyBtn');
+      btn.textContent = isPrivacyHidden ? '🙈' : '👁️';
+      btn.classList.toggle('btn-icon-active', isPrivacyHidden);
+    }
+
+    function togglePrivacy() {
+      isPrivacyHidden = !isPrivacyHidden;
+      localStorage.setItem(LS_PRIVACY, isPrivacyHidden ? '1' : '0');
+      updatePrivacyBtn();
+      if (currentData) render(currentData);
+      showToast(isPrivacyHidden ? '已隱藏金額' : '已顯示完整金額');
+    }
 
     function openSettings(errMsg) {
       document.getElementById('inputApiUrl').value = localStorage.getItem(LS_URL) || '';
@@ -425,6 +840,12 @@
     }
 
     async function loadData(month) {
+      if (new URLSearchParams(location.search).get('demo') === '1') {
+        render(getDemoData());
+        setSyncState('ok', '預覽模式（示範資料）');
+        return;
+      }
+
       const url = localStorage.getItem(LS_URL);
       const token = localStorage.getItem(LS_TOKEN);
       if (!url || !token) { openSettings(); return; }
@@ -443,9 +864,9 @@
       } catch (_) {}
 
       if (!showedCache) {
-        document.getElementById('loadingBox').style.display = 'block';
+        document.getElementById('loadingBox').style.display = 'flex';
       }
-      document.getElementById('updatedAt').textContent = showedCache ? '背景同步最新資料中...' : '更新中...';
+      setSyncState('syncing', showedCache ? '背景同步最新資料中...' : '更新中...');
 
       try {
         const qs = new URLSearchParams({ token, month: month || '' });
@@ -460,11 +881,13 @@
           if (!month) localStorage.setItem(LS_CACHE_PREFIX + json.data.month, JSON.stringify(json.data));
         } catch (_) {}
         render(json.data);
+        setSyncState('ok', '更新時間：' + json.data.updatedAt);
       } catch (err) {
         if (!showedCache) {
           openSettings('無法連線至 Apps Script API（請確認部署權限為「所有人」且網址正確）：' + err.message);
         } else {
-          document.getElementById('updatedAt').textContent = '離線顯示快取（更新失敗）';
+          setSyncState('offline', '離線顯示快取（更新失敗）');
+          showToast('目前無法連線，顯示上次快取');
         }
       }
     }
@@ -479,6 +902,7 @@
         const resp = await fetch(`${url}?${qs.toString()}`, { redirect: 'follow' });
         const json = await resp.json();
         if (!json.ok) { alert('確認失敗：' + json.error); btn.disabled = false; btn.textContent = '確認入帳'; return; }
+        showToast('已確認入帳 ✓');
         loadData(document.getElementById('monthSelect').value);
       } catch (err) {
         alert('確認失敗：' + err.message);
@@ -510,7 +934,7 @@
         document.getElementById('uberSummaryTag').textContent = '📊 觀察中';
         ubBar.style.width = '0%';
       }
-      drawUberChart(ub.trend, selectedTag);
+      drawUberChart(ub.trend || [], selectedTag);
     }
 
     function render(data) {
@@ -519,24 +943,23 @@
       document.getElementById('app').style.display = 'block';
       document.getElementById('monthSelect').style.display = 'inline-block';
       document.getElementById('refreshBtn').style.display = 'inline-block';
-      document.getElementById('updatedAt').textContent = '更新時間：' + data.updatedAt;
 
       const sel = document.getElementById('monthSelect');
-      sel.innerHTML = data.availableMonths.map(m =>
-        `<option value="${m}" ${m === data.month ? 'selected' : ''}>${m}</option>`
+      sel.innerHTML = (data.availableMonths || [data.month]).map(m =>
+        `<option value="${esc(m)}" ${m === data.month ? 'selected' : ''}>${esc(m)}</option>`
       ).join('');
 
       const pBanner = document.getElementById('pendingBanner');
-      if (data.pendingList.length > 0) {
+      if (data.pendingList && data.pendingList.length > 0) {
         pBanner.style.display = 'block';
         document.getElementById('pendingCountLabel').textContent = `共 ${data.pendingList.length} 筆`;
         document.getElementById('pendingList').innerHTML = data.pendingList.map(p => `
           <div class="pending-item">
             <div>
-              <strong>${p.date}</strong>｜${p.type} <strong>$${fmt(p.amount)}</strong>｜${p.desc}
-              <span style="color:var(--muted);">(${p.fromAcc || ''}${p.fromAcc && p.toAcc ? ' → ' : ''}${p.toAcc || ''})</span>
+              <strong>${esc(p.date)}</strong>｜${esc(p.type)} <strong>$${fmt(p.amount)}</strong>｜${esc(p.desc)}
+              <span style="color:var(--muted);">(${esc(p.fromAcc || '')}${p.fromAcc && p.toAcc ? ' → ' : ''}${esc(p.toAcc || '')})</span>
             </div>
-            <button class="btn-primary btn-sm" onclick="confirmTx('${p.txId}', this)">確認入帳</button>
+            <button class="btn-primary btn-sm" style="flex-shrink:0;" onclick="confirmTx('${esc(p.txId)}', this)">確認入帳</button>
           </div>
         `).join('');
       } else {
@@ -556,8 +979,12 @@
         .reduce((sum, t) => sum + Number(t.amount || 0), 0);
       const dailyEl = document.getElementById('kpiDailySafe');
       dailyEl.textContent = '$' + fmt(todaySpent);
-      dailyEl.className = 'kpi-value' + (k.dailySafeSpend > 0 && todaySpent > k.dailySafeSpend ? ' warn' : '');
+      const dailyRatio = k.dailySafeSpend > 0 ? todaySpent / k.dailySafeSpend : 0;
+      dailyEl.className = 'kpi-value' + (dailyRatio > 1 ? ' warn' : '');
       document.getElementById('kpiDailySub').textContent = `今日額度 $${fmt(k.dailySafeSpend)} / 天`;
+      const miniBar = document.getElementById('dailyMiniBar');
+      miniBar.style.width = Math.min(100, dailyRatio * 100) + '%';
+      miniBar.style.background = dailyRatio > 1 ? 'var(--red)' : (dailyRatio >= 0.8 ? 'var(--yellow)' : 'var(--green)');
 
       const pnlEl = document.getElementById('kpiInvPnl');
       pnlEl.textContent = fmtSigned(k.totalInvPnlTwd);
@@ -573,11 +1000,11 @@
       netEl.className = 'kpi-value' + (k.monthNet > 0 ? ' pos' : (k.monthNet < 0 ? ' neg' : ''));
       document.getElementById('kpiMonthIE').textContent = `收 $${fmt(k.monthIncome)} / 支 $${fmt(k.monthExpense)}`;
 
-      document.getElementById('invList').innerHTML = data.investments.map(inv => `
+      document.getElementById('invList').innerHTML = (data.investments || []).map(inv => `
         <div class="inv-row">
           <div>
-            <div class="inv-ticker">${inv.ticker} <span class="badge">${inv.market}</span></div>
-            <div class="inv-meta">${inv.qty} ${inv.unit}｜現價 ${inv.price} ${inv.currency}</div>
+            <div class="inv-ticker">${esc(inv.ticker)} <span class="badge">${esc(inv.market)}</span></div>
+            <div class="inv-meta">${esc(inv.qty)} ${esc(inv.unit)}｜現價 ${esc(inv.price)} ${esc(inv.currency)}</div>
           </div>
           <div class="inv-right">
             <div class="${inv.pnlTwd >= 0 ? 'tw-up' : 'tw-down'}" style="font-weight:700;">
@@ -590,7 +1017,7 @@
 
       const tags = data.availableTags && data.availableTags.length ? data.availableTags : ['UberEats'];
       const tagSel = document.getElementById('tagSelect');
-      tagSel.innerHTML = tags.map(t => `<option value="${t}" ${t === selectedTag ? 'selected' : ''}>#${t}</option>`).join('');
+      tagSel.innerHTML = tags.map(t => `<option value="${esc(t)}" ${t === selectedTag ? 'selected' : ''}>#${esc(t)}</option>`).join('');
       renderTagTracker(selectedTag);
 
       const foodItem = (data.categoryBreakdown || []).find(x => x.category === '伙食費');
@@ -598,15 +1025,15 @@
         ? `｜恩格爾係數 ${(((foodItem ? foodItem.amount : 0) / k.monthExpense) * 100).toFixed(1)}%`
         : '｜恩格爾係數 -';
       document.getElementById('catMonthLabel').textContent = data.month + engelText;
-      drawCatChart(data.categoryBreakdown);
+      drawCatChart(data.categoryBreakdown || []);
 
-      document.getElementById('budgetList').innerHTML = data.budgets.map(b => {
+      document.getElementById('budgetList').innerHTML = (data.budgets || []).map(b => {
         const color = b.pct >= 1 ? 'var(--red)' : (b.pct >= 0.8 ? 'var(--yellow)' : 'var(--green)');
         const dot = b.pct >= 1 ? '🔴' : (b.pct >= 0.8 ? '🟡' : '🟢');
         return `
           <div class="budget-row">
             <div class="budget-head">
-              <span>${dot} <strong>${b.name}</strong> <small style="color:var(--muted);">日均安全 $${fmt(b.dailySafe)}</small></span>
+              <span>${dot} <strong>${esc(b.name)}</strong> <small style="color:var(--muted);">日均安全 $${fmt(b.dailySafe)}</small></span>
               <span>$${fmt(b.spent)} / $${fmt(b.budget)} (${(b.pct * 100).toFixed(0)}%)</span>
             </div>
             <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, b.pct * 100)}%; background:${color};"></div></div>
@@ -615,35 +1042,17 @@
       }).join('');
 
       document.getElementById('cfSubtitle').textContent = `每月變動預算預估 $${fmt(k.variableBudgetTotal)}`;
-      drawCfChart(data.cashflow);
+      drawCfChart(data.cashflow || []);
 
-      document.getElementById('accTable').innerHTML = data.accounts.map(a => `
+      document.getElementById('accTable').innerHTML = (data.accounts || []).map(a => `
         <tr>
-          <td>${a.name}</td>
-          <td><span class="badge">${a.group}</span></td>
+          <td>${esc(a.name)}</td>
+          <td><span class="badge">${esc(a.group)}</span></td>
           <td class="num ${a.balance < 0 ? 'neg' : ''}">$${fmt(a.balance)}</td>
         </tr>
       `).join('');
 
-      document.getElementById('txTable').innerHTML = data.recentTx.map(t => `
-        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${t.txId}')">
-          <td>${t.date}</td>
-          <td>
-            ${t.desc || t.minorCat}
-            ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${tg.trim()}</span>`).join(' ') : ''}
-            ${t.status === '待確認' ? `<span class="badge badge-pending">待確認</span>` : ''}
-          </td>
-          <td style="color:var(--muted);">${t.fromAcc || t.toAcc}</td>
-          <td class="num ${t.type === '收入' ? 'pos' : (t.type === '支出' ? 'neg' : '')}">
-            ${t.type === '收入' ? '+' : (t.type === '支出' ? '-' : '')}$${fmt(t.amount)}
-          </td>
-        </tr>
-      `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">尚無交易紀錄</td></tr>';
-
-      if (document.getElementById('txModal').style.display === 'flex') {
-        syncModalControls();
-        renderModalTx();
-      }
+      renderTxTablesOnly();
     }
 
     function openTxModal() {
@@ -660,8 +1069,8 @@
     function syncModalControls() {
       if (!currentData) return;
       const mSel = document.getElementById('modalMonthSelect');
-      mSel.innerHTML = currentData.availableMonths.map(m =>
-        `<option value="${m}" ${m === currentData.month ? 'selected' : ''}>${m}</option>`
+      mSel.innerHTML = (currentData.availableMonths || [currentData.month]).map(m =>
+        `<option value="${esc(m)}" ${m === currentData.month ? 'selected' : ''}>${esc(m)}</option>`
       ).join('');
     }
 
@@ -680,16 +1089,16 @@
       });
       document.getElementById('txModalCount').textContent = `${currentData.month} 共 ${list.length} 筆`;
       document.getElementById('modalTxTable').innerHTML = list.map(t => `
-        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${t.txId}')">
-          <td>${t.date}</td>
-          <td style="color:var(--muted);">${t.majorCat || ''}${t.minorCat ? ' / ' + t.minorCat : ''}</td>
+        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${esc(t.txId)}')">
+          <td style="white-space:nowrap;">${esc(t.date)}</td>
+          <td style="color:var(--muted);">${esc(t.majorCat || '')}${t.minorCat ? ' / ' + esc(t.minorCat) : ''}</td>
           <td>
-            ${t.desc || '-'}
-            ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${tg.trim()}</span>`).join(' ') : ''}
+            ${esc(t.desc || '-')}
+            ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${esc(tg.trim())}</span>`).join(' ') : ''}
             ${t.status === '待確認' ? `<span class="badge badge-pending">待確認</span>` : ''}
             <span style="color:var(--muted); font-size:0.75rem; margin-left:4px;">✏️</span>
           </td>
-          <td style="color:var(--muted);">${t.fromAcc || t.toAcc}</td>
+          <td style="color:var(--muted);">${esc(t.fromAcc || t.toAcc)}</td>
           <td class="num ${t.type === '收入' ? 'pos' : (t.type === '支出' ? 'neg' : '')}">
             ${t.type === '收入' ? '+' : (t.type === '支出' ? '-' : '')}$${fmt(t.amount)}
           </td>
@@ -704,7 +1113,7 @@
       if (!tx) return;
       editingTxId = txId;
       document.getElementById('editTxSummary').textContent =
-        `${tx.date}｜${tx.type} $${fmt(tx.amount)}｜${tx.fromAcc || tx.toAcc}｜${tx.majorCat || ''}${tx.minorCat ? ' / ' + tx.minorCat : ''}`;
+        `${tx.date}｜${tx.type} $${fmtRaw(tx.amount)}｜${tx.fromAcc || tx.toAcc}｜${tx.majorCat || ''}${tx.minorCat ? ' / ' + tx.minorCat : ''}`;
       document.getElementById('editTxDesc').value = tx.desc || '';
       document.getElementById('editTxTag').value = tx.tag || '';
       renderEditTagPills();
@@ -725,13 +1134,11 @@
       const tags = (currentData && currentData.availableTags) || ['UberEats', '拿鐵因子', '飲料', '超商', '淘寶', '蝦皮', '電商', '亂買', '小孩', '孝親', '旅遊', '節慶送禮'];
       const activeSet = new Set(getInputTagArray());
       document.getElementById('editTagPills').innerHTML = tags.map(t =>
-        `<span class="tag-pill ${activeSet.has(t) ? 'active' : ''}" onclick="toggleEditTag('${t}')">#${t}</span>`
+        `<span class="tag-pill ${activeSet.has(t) ? 'active' : ''}" onclick="toggleEditTag('${esc(t)}')">#${esc(t)}</span>`
       ).join('');
     }
 
-    function syncTagPillsFromInput() {
-      renderEditTagPills();
-    }
+    function syncTagPillsFromInput() { renderEditTagPills(); }
 
     function toggleEditTag(tag) {
       const arr = getInputTagArray();
@@ -745,12 +1152,10 @@
     async function saveTxEdit() {
       if (!editingTxId) return;
       const txId = editingTxId;
-      const url = localStorage.getItem(LS_URL);
-      const token = localStorage.getItem(LS_TOKEN);
       const desc = document.getElementById('editTxDesc').value.trim();
       const tag = getInputTagArray().join(',');
 
-      // 樂觀更新：立刻更新畫面與關閉彈窗，不卡住等待
+      // 樂觀更新
       const patchList = list => (list || []).forEach(x => {
         if (x.txId === txId) { x.desc = desc; x.tag = tag; }
       });
@@ -758,7 +1163,15 @@
       patchList(currentData.recentTx);
       closeEditTxModal();
       renderTxTablesOnly();
-      document.getElementById('updatedAt').textContent = '背景儲存中...';
+
+      if (new URLSearchParams(location.search).get('demo') === '1') {
+        showToast('預覽模式：已更新畫面 ✓');
+        return;
+      }
+
+      const url = localStorage.getItem(LS_URL);
+      const token = localStorage.getItem(LS_TOKEN);
+      setSyncState('syncing', '背景儲存中...');
 
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 15000);
@@ -780,14 +1193,14 @@
           loadData(document.getElementById('monthSelect').value);
           return;
         }
-        document.getElementById('updatedAt').textContent = '已儲存至試算表 ✓';
-        // 背景靜默同步標籤統計（不顯示載入畫面、不擋操作）
+        setSyncState('ok', '已儲存至試算表 ✓');
+        showToast('已儲存修改 ✓');
         silentRefresh(document.getElementById('monthSelect').value);
       } catch (err) {
         clearTimeout(timer);
         const msg = err.name === 'AbortError' ? '連線逾時（超過 15 秒），請稍後重試' : err.message;
         alert('儲存失敗：' + msg);
-        document.getElementById('updatedAt').textContent = '儲存失敗';
+        setSyncState('offline', '儲存失敗');
         loadData(document.getElementById('monthSelect').value);
       }
     }
@@ -795,20 +1208,23 @@
     function renderTxTablesOnly() {
       if (!currentData) return;
       document.getElementById('txTable').innerHTML = (currentData.recentTx || []).map(t => `
-        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${t.txId}')">
-          <td>${t.date}</td>
+        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${esc(t.txId)}')">
+          <td style="white-space:nowrap;">${esc(t.date)}</td>
           <td>
-            ${t.desc || t.minorCat}
-            ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${tg.trim()}</span>`).join(' ') : ''}
+            ${esc(t.desc || t.minorCat)}
+            ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${esc(tg.trim())}</span>`).join(' ') : ''}
             ${t.status === '待確認' ? `<span class="badge badge-pending">待確認</span>` : ''}
           </td>
-          <td style="color:var(--muted);">${t.fromAcc || t.toAcc}</td>
+          <td style="color:var(--muted);">${esc(t.fromAcc || t.toAcc)}</td>
           <td class="num ${t.type === '收入' ? 'pos' : (t.type === '支出' ? 'neg' : '')}">
             ${t.type === '收入' ? '+' : (t.type === '支出' ? '-' : '')}$${fmt(t.amount)}
           </td>
         </tr>
       `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">尚無交易紀錄</td></tr>';
-      if (document.getElementById('txModal').style.display === 'flex') renderModalTx();
+      if (document.getElementById('txModal').style.display === 'flex') {
+        syncModalControls();
+        renderModalTx();
+      }
     }
 
     async function silentRefresh(month) {
@@ -825,6 +1241,7 @@
             localStorage.setItem(LS_CACHE_PREFIX + 'latest', JSON.stringify(json.data));
           } catch (_) {}
           render(json.data);
+          setSyncState('ok', '更新時間：' + json.data.updatedAt);
         }
       } catch (_) {}
     }
@@ -837,13 +1254,19 @@
       const colors = list.length
         ? ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#f97316', '#94a3b8']
         : ['#334155'];
+      const isMobile = window.innerWidth < 600;
       charts.cat = new Chart(ctx, {
         type: 'doughnut',
         data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }] },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { position: 'right', labels: { color: '#cbd5e1', boxWidth: 12 } } }
+          plugins: {
+            legend: {
+              position: isMobile ? 'bottom' : 'right',
+              labels: { color: '#cbd5e1', boxWidth: 12 }
+            }
+          }
         }
       });
     }
@@ -855,7 +1278,7 @@
         type: 'bar',
         data: {
           labels: trend.map(x => x.month.slice(5)),
-          datasets: [{ label: tagLabel || '標籤', data: trend.map(x => x.amount), backgroundColor: '#10b981', borderRadius: 6 }]
+          datasets: [{ label: tagLabel || '標籤', data: trend.map(x => x.amount), backgroundColor: '#10b981', borderRadius: 6, maxBarThickness: 28 }]
         },
         options: {
           responsive: true,
@@ -863,7 +1286,7 @@
           plugins: { legend: { display: false } },
           scales: {
             x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
-            y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.14)' } }
           }
         }
       });
@@ -880,7 +1303,7 @@
               type: 'bar',
               label: '月淨現金流',
               data: cf.map(x => x.net),
-              backgroundColor: cf.map(x => x.net >= 0 ? 'rgba(244, 63, 94, 0.7)' : 'rgba(16, 185, 129, 0.7)'),
+              backgroundColor: cf.map(x => x.net >= 0 ? 'rgba(244, 63, 94, 0.72)' : 'rgba(16, 185, 129, 0.72)'),
               borderRadius: 5,
               yAxisID: 'y'
             },
@@ -890,6 +1313,7 @@
               data: cf.map(x => x.endBalance),
               borderColor: '#38bdf8',
               backgroundColor: '#38bdf8',
+              borderWidth: 2.2,
               tension: 0.3,
               yAxisID: 'y1'
             }
@@ -900,7 +1324,7 @@
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { labels: { color: '#cbd5e1' } },
+            legend: { labels: { color: '#cbd5e1', usePointStyle: true, boxWidth: 9 } },
             tooltip: {
               callbacks: {
                 afterBody: items => {
@@ -912,13 +1336,103 @@
           },
           scales: {
             x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
-            y: { position: 'left', ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+            y: { position: 'left', ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.14)' } },
             y1: { position: 'right', ticks: { color: '#38bdf8' }, grid: { display: false } }
           }
         }
       });
     }
 
+    function getDemoData() {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+      return {
+        month: today.slice(0, 7),
+        updatedAt: '13:45',
+        availableMonths: [today.slice(0, 7), '2026-11', '2026-10'],
+        availableTags: ['UberEats', '飲料', '蝦皮', '亂買', '小孩', '超商'],
+        pendingList: [
+          { txId: 'DEMO-P1', date: today, type: '支出', amount: 1088, desc: '健身房月費', fromAcc: '中信信用卡', toAcc: '' }
+        ],
+        kpi: {
+          livingCash: 115888,
+          dailySafeSpend: 680,
+          totalInvPnlTwd: 248600,
+          totalInvMarketTwd: 3985000,
+          totalInvReturnPct: 0.0665,
+          creditCardDebt: -19343,
+          monthNet: 26420,
+          monthIncome: 68386,
+          monthExpense: 41966,
+          variableBudgetTotal: 28000
+        },
+        accounts: [
+          { name: '第一銀行薪轉', group: '生活活存', balance: 60240 },
+          { name: '第一銀行數位', group: '生活活存', balance: 45386 },
+          { name: '現金', group: '日常支付', balance: 9785 },
+          { name: '悠遊卡', group: '日常支付', balance: 477 },
+          { name: '中信信用卡', group: '信用卡負債', balance: -19343 },
+          { name: '口袋錢包（美股入金）', group: '投資專用', balance: 69069 }
+        ],
+        investments: [
+          { ticker: '009816', market: '台股', qty: 220, unit: '張', price: 11.42, currency: 'TWD', pnlTwd: 123832, returnPct: 0.0518, marketValueTwd: 2512400 },
+          { ticker: 'WDRN', market: '美股', qty: 1722, unit: '股', price: 26.85, currency: 'USD', pnlTwd: 124768, returnPct: 0.0925, marketValueTwd: 1472600 }
+        ],
+        tagTrackers: {
+          UberEats: { monthAmount: 1850, monthCount: 5, avgOrder: 370, budget: 2500, trend: [
+            { month: '2026-08', amount: 2200 }, { month: '2026-09', amount: 1680 },
+            { month: '2026-10', amount: 2450 }, { month: '2026-11', amount: 1920 }, { month: '2026-12', amount: 1850 }
+          ]},
+          飲料: { monthAmount: 420, monthCount: 7, avgOrder: 60, budget: 600, trend: [
+            { month: '2026-08', amount: 540 }, { month: '2026-09', amount: 480 },
+            { month: '2026-10', amount: 650 }, { month: '2026-11', amount: 390 }, { month: '2026-12', amount: 420 }
+          ]}
+        },
+        categoryBreakdown: [
+          { category: '伙食費', amount: 12800 },
+          { category: '固定支出', amount: 11200 },
+          { category: '日用購物', amount: 7850 },
+          { category: '交通費', amount: 3200 },
+          { category: '娛樂休閒', amount: 6916 }
+        ],
+        budgets: [
+          { name: '伙食費', spent: 12800, budget: 15000, pct: 0.853, dailySafe: 366 },
+          { name: '日用購物', spent: 7850, budget: 6000, pct: 1.308, dailySafe: 0 },
+          { name: '交通費', spent: 3200, budget: 4500, pct: 0.711, dailySafe: 216 },
+          { name: '娛樂休閒', spent: 2900, budget: 5000, pct: 0.58, dailySafe: 350 }
+        ],
+        cashflow: [
+          { month: '2026-12', net: 26420, endBalance: 142300, note: '' },
+          { month: '2027-01', net: 18200, endBalance: 160500, note: '生存領回 +8,000' },
+          { month: '2027-02', net: 21500, endBalance: 182000, note: '' },
+          { month: '2027-03', net: -9800, endBalance: 172200, note: '年度保費 31,784' },
+          { month: '2027-04', net: 22100, endBalance: 194300, note: '' },
+          { month: '2027-05', net: 22100, endBalance: 216400, note: '' }
+        ],
+        recentTx: [
+          { txId: 'D1', date: today, type: '支出', amount: 380, majorCat: '伙食費', minorCat: '午餐', desc: 'UberEat 牛肉麵', tag: 'UberEats', fromAcc: '中信信用卡', toAcc: '', status: '已入帳' },
+          { txId: 'D2', date: today, type: '支出', amount: 65, majorCat: '伙食費', minorCat: '飲料', desc: '五十嵐四季春', tag: '飲料', fromAcc: '悠遊卡', toAcc: '', status: '已入帳' },
+          { txId: 'D3', date: '2026-12-09', type: '支出', amount: 860, majorCat: '日用購物', minorCat: '超市', desc: '全聯買食材', tag: '', fromAcc: '中信信用卡', toAcc: '', status: '已入帳' },
+          { txId: 'D4', date: '2026-12-08', type: '轉帳', amount: 12000, majorCat: '轉帳', minorCat: '繳卡費', desc: '繳中信卡費', tag: '', fromAcc: '第一銀行薪轉', toAcc: '中信信用卡', status: '已入帳' },
+          { txId: 'D5', date: '2026-12-05', type: '收入', amount: 68386, majorCat: '薪資', minorCat: '月薪', desc: '12月薪資實領', tag: '', fromAcc: '', toAcc: '第一銀行薪轉', status: '已入帳' }
+        ],
+        monthTx: [
+          { txId: 'D1', date: today, type: '支出', amount: 380, majorCat: '伙食費', minorCat: '午餐', desc: 'UberEat 牛肉麵', tag: 'UberEats', fromAcc: '中信信用卡', toAcc: '', status: '已入帳' },
+          { txId: 'D2', date: today, type: '支出', amount: 65, majorCat: '伙食費', minorCat: '飲料', desc: '五十嵐四季春', tag: '飲料', fromAcc: '悠遊卡', toAcc: '', status: '已入帳' },
+          { txId: 'D3', date: '2026-12-09', type: '支出', amount: 860, majorCat: '日用購物', minorCat: '超市', desc: '全聯買食材', tag: '', fromAcc: '中信信用卡', toAcc: '', status: '已入帳' },
+          { txId: 'D4', date: '2026-12-08', type: '轉帳', amount: 12000, majorCat: '轉帳', minorCat: '繳卡費', desc: '繳中信卡費', tag: '', fromAcc: '第一銀行薪轉', toAcc: '中信信用卡', status: '已入帳' },
+          { txId: 'D5', date: '2026-12-05', type: '收入', amount: 68386, majorCat: '薪資', minorCat: '月薪', desc: '12月薪資實領', tag: '', fromAcc: '', toAcc: '第一銀行薪轉', status: '已入帳' }
+        ]
+      };
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeEditTxModal();
+        closeTxModal();
+      }
+    });
+
+    updatePrivacyBtn();
     loadData('');
   </script>
 </body>

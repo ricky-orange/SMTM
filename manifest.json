@@ -1,8 +1,18 @@
 {
-  "name": "ShowMeTheMoney 理財看板",
+  "name": "ShowMeTheMoney 智慧理財",
   "short_name": "SMTM 理財",
+  "description": "ShowMeTheMoney 個人智慧財務管理看板",
   "start_url": "./index.html",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0f172a",
-  "theme_color": "#0f172a"
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
