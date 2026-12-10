@@ -593,7 +593,11 @@
       tagSel.innerHTML = tags.map(t => `<option value="${t}" ${t === selectedTag ? 'selected' : ''}>#${t}</option>`).join('');
       renderTagTracker(selectedTag);
 
-      document.getElementById('catMonthLabel').textContent = data.month;
+      const foodItem = (data.categoryBreakdown || []).find(x => x.category === '伙食費');
+      const engelText = k.monthExpense > 0
+        ? `｜恩格爾係數 ${(((foodItem ? foodItem.amount : 0) / k.monthExpense) * 100).toFixed(1)}%`
+        : '｜恩格爾係數 -';
+      document.getElementById('catMonthLabel').textContent = data.month + engelText;
       drawCatChart(data.categoryBreakdown);
 
       document.getElementById('budgetList').innerHTML = data.budgets.map(b => {
@@ -718,7 +722,7 @@
     }
 
     function renderEditTagPills() {
-      const tags = (currentData && currentData.availableTags) || ['UberEats', '飲料', '超商', '淘寶', '蝦皮', '電商', '亂買', '小孩', '孝親', '旅遊', '節慶送禮'];
+      const tags = (currentData && currentData.availableTags) || ['UberEats', '拿鐵因子', '飲料', '超商', '淘寶', '蝦皮', '電商', '亂買', '小孩', '孝親', '旅遊', '節慶送禮'];
       const activeSet = new Set(getInputTagArray());
       document.getElementById('editTagPills').innerHTML = tags.map(t =>
         `<span class="tag-pill ${activeSet.has(t) ? 'active' : ''}" onclick="toggleEditTag('${t}')">#${t}</span>`
