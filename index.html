@@ -717,36 +717,83 @@
 
     async function saveTxEdit() {
       if (!editingTxId) return;
+      const txId = editingTxId;
       const url = localStorage.getItem(LS_URL);
       const token = localStorage.getItem(LS_TOKEN);
       const desc = document.getElementById('editTxDesc').value.trim();
       const tag = getInputTagArray().join(',');
-      const btn = document.getElementById('saveTxBtn');
-      btn.disabled = true;
-      btn.textContent = '儲存中...';
+
+      // 樂觀更新：立刻更新畫面與關閉彈窗，不卡住等待
+      const patchList = list => (list || []).forEach(x => {
+        if (x.txId === txId) { x.desc = desc; x.tag = tag; }
+      });
+      patchList(currentData.monthTx);
+      patchList(currentData.recentTx);
+      closeEditTxModal();
+      renderTxTablesOnly();
+      document.getElementById('updatedAt').textContent = '背景儲存中...';
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
       try {
-        const qs = new URLSearchParams({ token, action: 'updateTx', txId: editingTxId, desc, tag });
-        const resp = await fetch(`${url}?${qs.toString()}`, { redirect: 'follow' });
-        const json = await resp.json();
+        const qs = new URLSearchParams({ token, action: 'updateTx', txId, desc, tag });
+        const resp = await fetch(`${url}?${qs.toString()}`, { redirect: 'follow', signal: ctrl.signal });
+        clearTimeout(timer);
+        const text = await resp.text();
+        let json;
+        try { json = JSON.parse(text); } catch (_) {
+          throw new Error('後端未回傳有效 JSON（請確認 Apps Script 部署權限為「所有人」且已建立新版本）');
+        }
         if (!json.ok || !json.updated) {
           alert(
             !json.ok
               ? '儲存失敗：' + (json.error || '未知錯誤')
               : '儲存未生效：後端 Apps Script 還是舊版本！請把最新 Code.gs 貼進 Apps Script，並點「部署 → 管理部署作業 → 鉛筆 ✏️ → 版本選【建立新版本】→ 部署」。'
           );
-          btn.disabled = false;
-          btn.textContent = '💾 儲存修改';
+          loadData(document.getElementById('monthSelect').value);
           return;
         }
-        closeEditTxModal();
-        btn.disabled = false;
-        btn.textContent = '💾 儲存修改';
-        loadData(document.getElementById('monthSelect').value);
+        document.getElementById('updatedAt').textContent = '已儲存至試算表 ✓';
+        // 背景靜默同步標籤統計（不顯示載入畫面、不擋操作）
+        silentRefresh(document.getElementById('monthSelect').value);
       } catch (err) {
-        alert('儲存失敗：' + err.message);
-        btn.disabled = false;
-        btn.textContent = '💾 儲存修改';
+        clearTimeout(timer);
+        const msg = err.name === 'AbortError' ? '連線逾時（超過 15 秒），請稍後重試' : err.message;
+        alert('儲存失敗：' + msg);
+        document.getElementById('updatedAt').textContent = '儲存失敗';
+        loadData(document.getElementById('monthSelect').value);
       }
+    }
+
+    function renderTxTablesOnly() {
+      if (!currentData) return;
+      document.getElementById('txTable').innerHTML = (currentData.recentTx || []).map(t => `
+        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${t.txId}')">
+          <td>${t.date}</td>
+          <td>
+            ${t.desc || t.minorCat}
+            ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${tg.trim()}</span>`).join(' ') : ''}
+            ${t.status === '待確認' ? `<span class="badge badge-pending">待確認</span>` : ''}
+          </td>
+          <td style="color:var(--muted);">${t.fromAcc || t.toAcc}</td>
+          <td class="num ${t.type === '收入' ? 'pos' : (t.type === '支出' ? 'neg' : '')}">
+            ${t.type === '收入' ? '+' : (t.type === '支出' ? '-' : '')}$${fmt(t.amount)}
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">尚無交易紀錄</td></tr>';
+      if (document.getElementById('txModal').style.display === 'flex') renderModalTx();
+    }
+
+    async function silentRefresh(month) {
+      const url = localStorage.getItem(LS_URL);
+      const token = localStorage.getItem(LS_TOKEN);
+      if (!url || !token) return;
+      try {
+        const qs = new URLSearchParams({ token, month: month || '' });
+        const resp = await fetch(`${url}?${qs.toString()}`, { redirect: 'follow' });
+        const json = await resp.json();
+        if (json.ok && json.data) render(json.data);
+      } catch (_) {}
     }
 
     function drawCatChart(list) {
