@@ -168,6 +168,16 @@
       gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--card-border); margin-bottom: 12px;
     }
     .modal-body { overflow-y: auto; flex: 1; }
+    .tag-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .tag-pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem;
+      background: #0f172a; border: 1px solid var(--card-border); color: var(--muted); cursor: pointer;
+    }
+    .tag-pill.active {
+      background: rgba(16, 185, 129, 0.2); border-color: var(--green); color: #34d399; font-weight: 600;
+    }
+    .tx-row-click { cursor: pointer; }
+    .tx-row-click:hover { background: rgba(56, 189, 248, 0.08); }
 
     .loading { text-align: center; padding: 60px 20px; color: var(--muted); }
     @media (max-width: 600px) {
@@ -335,9 +345,33 @@
       </div>
       <div class="modal-body">
         <table>
-          <thead><tr><th>日期</th><th>分類</th><th>項目 / 標籤</th><th>帳戶</th><th class="num">金額</th></tr></thead>
+          <thead><tr><th>日期</th><th>分類</th><th>項目 / 標籤（點列可編輯）</th><th>帳戶</th><th class="num">金額</th></tr></thead>
           <tbody id="modalTxTable"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 編輯單筆交易內容與標籤 Modal -->
+  <div id="editTxModal" class="modal-backdrop" style="z-index:1010;" onclick="if(event.target===this) closeEditTxModal()">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <strong style="font-size:1rem;">✏️ 修改交易內容與標籤</strong>
+        <button class="btn-sm" onclick="closeEditTxModal()">✕</button>
+      </div>
+      <div id="editTxSummary" style="font-size:0.84rem; color:var(--muted); margin-bottom:14px;"></div>
+      <div class="field">
+        <label>內容／說明</label>
+        <input id="editTxDesc" type="text" placeholder="例如：午餐、全聯買菜" />
+      </div>
+      <div class="field">
+        <label>標籤（可多選，半形逗號隔開，或直接點下方快速按鈕）</label>
+        <input id="editTxTag" type="text" placeholder="例如：UberEats,飲料" oninput="syncTagPillsFromInput()" />
+        <div id="editTagPills" class="tag-pills"></div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+        <button onclick="closeEditTxModal()">取消</button>
+        <button id="saveTxBtn" class="btn-primary" onclick="saveTxEdit()">💾 儲存修改</button>
       </div>
     </div>
   </div>
@@ -348,6 +382,7 @@
     let charts = {};
     let currentData = null;
     let selectedTag = 'UberEats';
+    let editingTxId = null;
 
     const fmt = n => Math.round(Number(n || 0)).toLocaleString('zh-TW');
     const fmtSigned = n => {
@@ -564,11 +599,11 @@
       `).join('');
 
       document.getElementById('txTable').innerHTML = data.recentTx.map(t => `
-        <tr>
+        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${t.txId}')">
           <td>${t.date}</td>
           <td>
             ${t.desc || t.minorCat}
-            ${t.tag ? `<span class="badge badge-uber">${t.tag}</span>` : ''}
+            ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${tg.trim()}</span>`).join(' ') : ''}
             ${t.status === '待確認' ? `<span class="badge badge-pending">待確認</span>` : ''}
           </td>
           <td style="color:var(--muted);">${t.fromAcc || t.toAcc}</td>
@@ -618,13 +653,14 @@
       });
       document.getElementById('txModalCount').textContent = `${currentData.month} 共 ${list.length} 筆`;
       document.getElementById('modalTxTable').innerHTML = list.map(t => `
-        <tr>
+        <tr class="tx-row-click" title="點擊修改內容與標籤" onclick="openEditTxModal('${t.txId}')">
           <td>${t.date}</td>
           <td style="color:var(--muted);">${t.majorCat || ''}${t.minorCat ? ' / ' + t.minorCat : ''}</td>
           <td>
             ${t.desc || '-'}
             ${t.tag ? t.tag.split(/[,，、;；]+/).filter(Boolean).map(tg => `<span class="badge badge-uber">${tg.trim()}</span>`).join(' ') : ''}
             ${t.status === '待確認' ? `<span class="badge badge-pending">待確認</span>` : ''}
+            <span style="color:var(--muted); font-size:0.75rem; margin-left:4px;">✏️</span>
           </td>
           <td style="color:var(--muted);">${t.fromAcc || t.toAcc}</td>
           <td class="num ${t.type === '收入' ? 'pos' : (t.type === '支出' ? 'neg' : '')}">
@@ -632,6 +668,81 @@
           </td>
         </tr>
       `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">該月份尚無符合條件的交易紀錄</td></tr>';
+    }
+
+    function openEditTxModal(txId) {
+      if (!currentData) return;
+      const pool = (currentData.monthTx || []).concat(currentData.recentTx || []);
+      const tx = pool.find(x => x.txId === txId);
+      if (!tx) return;
+      editingTxId = txId;
+      document.getElementById('editTxSummary').textContent =
+        `${tx.date}｜${tx.type} $${fmt(tx.amount)}｜${tx.fromAcc || tx.toAcc}｜${tx.majorCat || ''}${tx.minorCat ? ' / ' + tx.minorCat : ''}`;
+      document.getElementById('editTxDesc').value = tx.desc || '';
+      document.getElementById('editTxTag').value = tx.tag || '';
+      renderEditTagPills();
+      document.getElementById('editTxModal').style.display = 'flex';
+    }
+
+    function closeEditTxModal() {
+      document.getElementById('editTxModal').style.display = 'none';
+      editingTxId = null;
+    }
+
+    function getInputTagArray() {
+      return (document.getElementById('editTxTag').value || '')
+        .split(/[,，、;；]+/).map(s => s.replace(/^#/, '').trim()).filter(Boolean);
+    }
+
+    function renderEditTagPills() {
+      const tags = (currentData && currentData.availableTags) || ['UberEats', '飲料', '超商', '淘寶', '蝦皮', '電商', '亂買', '小孩', '孝親', '旅遊', '節慶送禮'];
+      const activeSet = new Set(getInputTagArray());
+      document.getElementById('editTagPills').innerHTML = tags.map(t =>
+        `<span class="tag-pill ${activeSet.has(t) ? 'active' : ''}" onclick="toggleEditTag('${t}')">#${t}</span>`
+      ).join('');
+    }
+
+    function syncTagPillsFromInput() {
+      renderEditTagPills();
+    }
+
+    function toggleEditTag(tag) {
+      const arr = getInputTagArray();
+      const idx = arr.indexOf(tag);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(tag);
+      document.getElementById('editTxTag').value = arr.join(',');
+      renderEditTagPills();
+    }
+
+    async function saveTxEdit() {
+      if (!editingTxId) return;
+      const url = localStorage.getItem(LS_URL);
+      const token = localStorage.getItem(LS_TOKEN);
+      const desc = document.getElementById('editTxDesc').value.trim();
+      const tag = getInputTagArray().join(',');
+      const btn = document.getElementById('saveTxBtn');
+      btn.disabled = true;
+      btn.textContent = '儲存中...';
+      try {
+        const qs = new URLSearchParams({ token, action: 'updateTx', txId: editingTxId, desc, tag });
+        const resp = await fetch(`${url}?${qs.toString()}`, { redirect: 'follow' });
+        const json = await resp.json();
+        if (!json.ok) {
+          alert('儲存失敗：' + (json.error || '未知錯誤'));
+          btn.disabled = false;
+          btn.textContent = '💾 儲存修改';
+          return;
+        }
+        closeEditTxModal();
+        btn.disabled = false;
+        btn.textContent = '💾 儲存修改';
+        loadData(document.getElementById('monthSelect').value);
+      } catch (err) {
+        alert('儲存失敗：' + err.message);
+        btn.disabled = false;
+        btn.textContent = '💾 儲存修改';
+      }
     }
 
     function drawCatChart(list) {
